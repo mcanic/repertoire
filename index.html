@@ -173,13 +173,13 @@ function run(){
   const extra=nf?" ("+nf+(nf===1?" filter":" filters")+" aan)":"";
   $("count").textContent=(res.length?res.length.toLocaleString("nl")+" van "+D.length.toLocaleString("nl")+" stukken":"Geen stukken gevonden")+extra;
 }
-function stop(){$("frame").replaceChildren();$("player").hidden=true;pad();playing=null;document.querySelectorAll("article.on").forEach(x=>x.classList.remove("on"))}
+function stop(){$("frame").replaceChildren();$("player").hidden=true;placeEmbed();pad();playing=null;document.querySelectorAll("article.on").forEach(x=>x.classList.remove("on"))}
 function play(a){
   const art=a.closest("article");stop();playing=+art.dataset.i;art.classList.add("on");
   const e=D[playing];$("ptitle").textContent=e.t+(e.c?" — "+e.c:"");$("pout").href=a.href;
   const f=el("iframe",{src:"https://www.youtube-nocookie.com/embed/"+a.dataset.yt+"?autoplay=1&rel=0",allow:"autoplay; encrypted-media; picture-in-picture; fullscreen",allowFullscreen:true,title:"YouTube: "+e.t});
   f.referrerPolicy="strict-origin-when-cross-origin";
-  $("player").hidden=false;setH(curH(),false);$("frame").append(f);art.scrollIntoView({block:"nearest"})}
+  $("player").hidden=false;placeEmbed();setH(curH(),false);$("frame").append(f);art.scrollIntoView({block:"nearest"})}
 $("items").addEventListener("click",ev=>{const a=ev.target.closest("a[data-yt]");
   if(a&&canEmbed&&$("embed").checked&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey){ev.preventDefault();play(a)}});
 $("pclose").onclick=stop;$("pout").addEventListener("click",()=>setTimeout(stop));
@@ -222,10 +222,10 @@ $("grip").addEventListener("pointerdown",ev=>{
 $("grip").addEventListener("keydown",ev=>{const d={ArrowUp:-30,ArrowDown:30}[ev.key];if(d){ev.preventDefault();setH(curH()+d)}});
 try{const h=+localStorage.getItem("hoogte");if(h)setH(h,false)}catch{}
 try{$("embed").checked=localStorage.getItem("embed")!=="0"}catch{}
-// The checkbox sits in the video bar; switched off there is no video bar, so it moves to the header
-function placeEmbed(){if(canEmbed&&$("embed").checked)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
+// The checkbox sits in the video bar while a video is open, otherwise in the header
+function placeEmbed(){if(!$("player").hidden)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
 placeEmbed();
-$("embed").addEventListener("change",()=>{if(!$("embed").checked)stop();placeEmbed();if(!$("embed").checked)$("embed").focus();try{localStorage.setItem("embed",$("embed").checked?"1":"0")}catch{}});
+$("embed").addEventListener("change",()=>{if(!$("embed").checked){stop();$("embed").focus()}try{localStorage.setItem("embed",$("embed").checked?"1":"0")}catch{}});
 // Opened as a file: YouTube refuses to embed (error 153), so links always open in a new tab.
 if(!canEmbed)$("elabel").replaceChildren("YouTube opent in een nieuw tabblad");
 new IntersectionObserver(x=>{if(x[0].isIntersecting&&shown<res.length)more()},{rootMargin:"900px"}).observe($("more"));
