@@ -70,6 +70,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
       <option value="t">Titel A–Z</option><option value="c">Componist A–Z</option><option value="ds">Kortste eerst</option>
       <option value="dl">Langste eerst</option><option value="yn">Nieuwste eerst</option><option value="yo">Oudste eerst</option>
     </select>
+    <select id="jump" aria-label="Spring naar" title="Kies, of typ een letter of cijfer"></select>
     <button id="filters" type="button" aria-expanded="false" aria-controls="frow">Filters</button>
     <button id="reset" type="button">Wis alles</button>
   </div>
@@ -152,6 +153,22 @@ function card(e){
     if(words.length&&words.some(w=>e.f.v.includes(w))&&!words.every(w=>(e.f.t+e.f.c+e.f.a+e.f.g).includes(w)))d.open=true;a.append(d)}
   return a}
 function more(){const f=document.createDocumentFragment();res.slice(shown,shown+60).forEach(e=>f.append(card(e)));shown=Math.min(shown+60,res.length);$("items").append(f)}
+// Jump list: the groups follow the chosen sorting (letter, minutes or decade)
+const letter=s=>{const c=norm(s).replace(/ø/g,"o").replace(/æ/g,"a").match(/[\p{L}\p{N}]/u)?.[0];return !c?"?":/\p{N}/u.test(c)?"0-9":/[a-z]/.test(c)?c.toUpperCase():"(overig)"};
+const mins=d=>{if(d==null)return "?";const m=Math.floor(d/60);return (m<1?"0":m<10?m:m<15?"10-14":m<20?"15-19":m<30?"20-29":"30+")+" min"};
+const decade=y=>y==null?"?":y<1900?"voor 1900":Math.floor(y/10)*10+"-"+(Math.floor(y/10)%10)+"9";
+const byD=["Naar duur…",e=>mins(e.d)],byY=["Naar jaar…",e=>decade(e.y)];
+const GROUP={t:["Naar letter…",e=>letter(e.t)],c:["Naar letter…",e=>letter(e.cs)],ds:byD,dl:byD,yn:byY,yo:byY};
+function jumpList(){
+  const [name,of]=GROUP[$("sort").value],first=new Map();
+  res.forEach((e,i)=>{const g=of(e);if(!first.has(g))first.set(g,i)});
+  $("jump").replaceChildren(new Option(name,""),...[...first].map(([g,i])=>new Option(g==="?"?"? (onbekend)":g,i)));
+  $("jump").disabled=first.size<2}
+function jump(i){
+  while(shown<Math.min(i+30,res.length))more();
+  showBar(true);pad(); // keep the header in view, so the next choice is close by
+  $("items").children[i].scrollIntoView({block:"start"});
+  lastY=scrollY} // not a scroll by the user, so the header stays
 function num(id){const v=$(id).value;return v===""?null:+v}
 const FILTERS=["media","src","grade","dmin","dmax","ymin","ymax"];
 const active=()=>FILTERS.filter(i=>$(i).value!=="").length+$("story").checked+$("score").checked+($("field").value!=="all");
@@ -166,7 +183,7 @@ function run(){
     &&(a==null||(e.d!=null&&e.d>=a*60))&&(b==null||(e.d!=null&&e.d<=b*60))
     &&(y==null||(e.y!=null&&e.y>=y))&&(z==null||(e.y!=null&&e.y<=z))
     &&(!st||e.story)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
-  $("items").replaceChildren();shown=0;scrollTo(0,0);more();
+  $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();
   const nf=active();
   $("filters").textContent=nf?"Filters ("+nf+" aan)":"Filters";$("filters").classList.toggle("act",nf>0);
   $("nofilter").hidden=!nf;
@@ -186,6 +203,7 @@ $("pclose").onclick=stop;$("pout").addEventListener("click",()=>setTimeout(stop)
 let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,150)});
 ["dmin","dmax","ymin","ymax"].forEach(i=>$(i).addEventListener("input",run));
 ["field","sort","media","src","grade","story","score"].forEach(i=>$(i).addEventListener("change",run));
+$("jump").addEventListener("change",()=>{const v=$("jump").value;if(v!=="")jump(+v)});
 $("reset").onclick=()=>{clearFilters();$("q").value="";$("sort").value="t";run();$("q").focus()};
 $("nofilter").onclick=()=>{clearFilters();run()};
 function showF(on){$("frow").hidden=!on;$("filters").setAttribute("aria-expanded",on)}
@@ -204,7 +222,7 @@ addEventListener("scroll",()=>{
   const y=Math.max(0,Math.min(scrollY,root.scrollHeight-innerHeight)),d=y-lastY;
   if(performance.now()<quiet){lastY=y;return}
   if(Math.abs(d)<6)return;
-  lastY=y;showBar(d<0)},{passive:true});
+  lastY=y;$("jump").value="";showBar(d<0)},{passive:true});
 head.addEventListener("focusin",()=>{if(scrollY>head.offsetHeight)showBar(true)});
 new ResizeObserver(()=>{root.style.setProperty("--hh",head.offsetHeight+"px");pad()}).observe(head);
 function setH(h,save=true){
