@@ -1,6 +1,6 @@
 # Repertoire harmonie 3e divisie
 
-Doorzoekbare lijst met stukken voor harmonieorkest (3e divisie), met luisterlinks en verhalen.
+Doorzoekbare lijst met stukken voor harmonieorkest (3e divisie), met luisterlinks en info.
 Bronnen: Musidesk en het Repertoire Informatie Centrum (RIC).
 
 Website: https://mcanic.github.io/repertoire/
@@ -32,10 +32,10 @@ Altijd aanwezig (leeg = `""`, `null` of `[]`):
   - `x`: de tekst van de link
   - `id`: alleen bij `yt`: de video-ID van 11 tekens. Zonder `id` speelt de video niet in de pagina.
 
-Alleen als het bekend is: `year`, `grade`, `genre`, `theme`, `instrumentation`, `publisher`, `score_preview` (url), `story`.
+Alleen als het bekend is: `year`, `grade`, `genre`, `theme`, `instrumentation`, `publisher`, `score_preview` (url), `info`.
 
-- `story_src`: lijst van urls waar het verhaal op gebaseerd is. Staat op de pagina als "Bron verhaal".
-- `story_links`: lijst van urls met informatie over een stuk zonder verhaal. Staat op de pagina als "Meer lezen".
+- `info_src`: lijst van urls waar de info op gebaseerd is. Staat op de pagina als "Bron info".
+- `info_links`: lijst van urls met informatie over een stuk zonder info. Staat op de pagina als "Meer lezen".
 
 ## Regels bij het bijwerken (ook voor AI)
 

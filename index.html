@@ -33,14 +33,28 @@ header,#player{transition:top .2s}
 [hidden]{display:none!important}
 #pbar{display:flex;gap:12px;align-items:center;padding:6px 16px;background:#111827}
 #ptitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 75%}#elabel,#pout{order:1}#pbar .wide{display:none}#pbar button{padding:3px 7px}#pout{margin-left:auto}}
+@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 calc(100% - 100px)}#elabel,#pout{order:1}#pbar button{padding:4px 6px}#pout{margin-left:auto}}
 #pbar a{color:#a9c6ff;white-space:nowrap}
 #pbar button{background:#1f2937;color:#fff;border-color:#4b5563}
+#pbar button{display:flex;padding:5px 7px}#pbar button:hover{background:#374151}
+#pbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pbar svg .full{fill:currentColor;stroke:none}
 #frame{flex:1;min-height:0}
 #frame iframe{width:100%;height:100%;border:0;display:block}
 #grip{flex:none;height:14px;cursor:ns-resize;background:#111827;display:flex;align-items:center;justify-content:center;touch-action:none}
 #grip::before{content:"";width:64px;height:4px;border-radius:2px;background:#94a3b8}
 #grip:hover::before,#grip:focus-visible::before{background:#fff}
+.corner{display:none}
+/* Floating: drag by the title bar, resize by the two bottom corners */
+#player.float{position:fixed;z-index:3;min-height:0;padding-bottom:16px;background:#111827;border-radius:8px;box-shadow:0 0 0 1px #4b5563,0 8px 28px #0009;transition:none}
+.float #grip{display:none}
+.float #pbar{flex-wrap:nowrap;gap:8px;padding:6px 8px;cursor:move;touch-action:none;user-select:none}
+.float #ptitle{flex:1 1 0;min-width:0}.float #pout{order:0;margin:0}
+.float .corner{display:block;position:absolute;bottom:0;width:32px;height:16px;touch-action:none}
+.corner::before{content:"";position:absolute;bottom:4px;width:9px;height:9px;border-bottom:2px solid #94a3b8}
+#rl{left:0;cursor:nesw-resize}#rl::before{left:4px;border-left:2px solid #94a3b8}
+#rr{right:0;cursor:nwse-resize}#rr::before{right:4px;border-right:2px solid #94a3b8}
+.corner:hover::before,.corner:focus-visible::before{border-color:#fff}
 .drag #frame{pointer-events:none}.drag{user-select:none}
 #list{padding:10px 8px 40px}
 #filters.act{border-color:#d97706;font-weight:600}
@@ -72,7 +86,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
     <select id="field" aria-label="Zoek in">
       <option value="all">In alles</option><option value="t">Titel</option><option value="c">Componist</option>
       <option value="a">Arrangeur</option><option value="g">Genre / thema</option><option value="u">Uitgever</option>
-      <option value="b">Bezetting / solisten</option><option value="v">Verhaal</option>
+      <option value="b">Bezetting / solisten</option><option value="v">Info</option>
     </select>
     <select id="sort" aria-label="Sorteren">
       <option value="t">Titel A–Z</option><option value="c">Componist A–Z</option><option value="ds">Kortste eerst</option>
@@ -91,19 +105,21 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
     <select id="grade" aria-label="Grade"><option value="">Elke grade</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
     <label>Duur <input id="dmin" type="number" min="0" step="1" placeholder="van" aria-label="Duur vanaf (minuten)"> – <input id="dmax" type="number" min="0" step="1" placeholder="tot" aria-label="Duur tot (minuten)"> min</label>
     <label>Jaar <input id="ymin" type="number" placeholder="van" aria-label="Jaar vanaf"> – <input id="ymax" type="number" placeholder="tot" aria-label="Jaar tot"></label>
-    <label><input id="story" type="checkbox">Met verhaal</label>
+    <label><input id="info" type="checkbox">Met info</label>
     <label><input id="score" type="checkbox">Met inkijkpartituur</label>
   </div>
   <div class="row" id="crow" style="margin:0">
-    <label id="elabel"><input id="embed" type="checkbox" checked>YouTube afspelen<span class="wide"> op deze pagina</span></label>
+    <label id="elabel"><input id="embed" type="checkbox" checked>YouTube hier afspelen</label>
     <span><span id="count" role="status">Stukken laden…</span><button id="nofilter" type="button" hidden>Zoek zonder filters</button></span>
   </div>
   </div>
 </header>
 <section id="player" hidden aria-label="Videovenster">
-  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pclose" type="button">Sluiten</button></div>
+  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pfloat" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div id="frame"></div>
   <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Hoogte van het videovenster" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
+  <div id="rl" class="corner" role="group" aria-label="Grootte van het videovenster, met de pijltjestoetsen" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
+  <div id="rr" class="corner" aria-hidden="true" title="Sleep om het venster kleiner of groter te maken"></div>
 </section>
 <main id="list" tabindex="-1"><div id="items"></div><div id="more"></div></main>
 <script type="module">
@@ -116,7 +132,7 @@ const canEmbed=location.protocol.startsWith("http");
 const ICON={"yt": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxyZWN0IHg9IjEiIHk9IjQiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxNiIgcng9IjQuMiIgZmlsbD0iI0ZGMDAwMCIvPg0KPHBvbHlnb24gcG9pbnRzPSIxMCw4LjUgMTYuNSwxMiAxMCwxNS41IiBmaWxsPSIjRkZGRkZGIi8+DQo8L3N2Zz4=", "ytm": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjExIiBmaWxsPSIjRkYwMDAwIi8+DQo8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI2LjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4NCjxwb2x5Z29uIHBvaW50cz0iMTAuMiw5IDE1LjYsMTIgMTAuMiwxNSIgZmlsbD0iI0ZGRkZGRiIvPg0KPC9zdmc+", "spotify": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjExIiBmaWxsPSIjMURCOTU0Ii8+DQo8cGF0aCBkPSJNNi44IDkuMmMzLjgtMSA3LjYtLjcgMTAuOCAxIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik03LjYgMTIuNmMzLS44IDYuMS0uNSA4LjcuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNOC41IDE1LjdjMi4zLS41IDQuNy0uMyA2LjcuNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8L3N2Zz4=", "apple": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMiIgcng9IjUiIGZpbGw9IiNGQTI0M0MiLz4NCjxwYXRoIGQ9Ik0xNiA2LjV2OC4yYTIuNCAyLjQgMCAxIDEtMS42LTIuMlY5LjJsLTUgMS4xdjUuOGEyLjQgMi40IDAgMSAxLTEuNi0yLjJWOC44YzAtLjUuMy0uOS44LTFsNi40LTEuNGMuNS0uMSAxIC4yIDEgLjh6IiBmaWxsPSIjRkZGRkZGIi8+DQo8L3N2Zz4=", "audio": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTEiIGZpbGw9IiM0NzU1NjkiLz48cGF0aCBkPSJNNiAxMGgzbDQtMy41djExTDkgMTRINnoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTUuNSA5YTQuMiA0LjIgMCAwIDEgMCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="};
 D.forEach((e,i)=>{
   e.i=i;
-  const f={t:e.t,c:e.c,a:e.a,g:[e.genre,e.theme].join(" "),u:e.publisher,b:e.instrumentation,v:e.story};
+  const f={t:e.t,c:e.c,a:e.a,g:[e.genre,e.theme].join(" "),u:e.publisher,b:e.instrumentation,v:e.info};
   e.f={};for(const k in f)e.f[k]=norm(f[k]);
   e.f.all=Object.values(e.f).join(" ")+" "+norm(e.year)+" "+norm(e.l.map(l=>l.x).join(" "));
 });
@@ -159,9 +175,9 @@ function card(e){
       if(l.u){const x=link(l.u,l.x||l.u);if(l.id){x.dataset.yt=l.id}li.append(x)}else li.append(l.x);
       ul.append(li)});
     a.append(ul)}
-  if(e.story){const d=el("details",null,el("summary",{textContent:"Verhaal"}),el("p",null,...hl(e.story)),...sites("Bron verhaal",e.story_src));
+  if(e.info){const d=el("details",null,el("summary",{textContent:"Info"}),el("p",null,...hl(e.info)),...sites("Bron info",e.info_src));
     if(words.length&&words.some(w=>e.f.v.includes(w))&&!words.every(w=>(e.f.t+e.f.c+e.f.a+e.f.g).includes(w)))d.open=true;a.append(d)}
-  else a.append(...sites("Meer lezen",e.story_links));
+  else a.append(...sites("Meer lezen",e.info_links));
   return a}
 function more(){const f=document.createDocumentFragment();res.slice(shown,shown+60).forEach(e=>f.append(card(e)));shown=Math.min(shown+60,res.length);$("items").append(f)}
 // Jump list: the groups follow the chosen sorting (letter, minutes or decade)
@@ -182,18 +198,18 @@ function jump(i){
   lastY=scrollY} // not a scroll by the user, so the header stays
 function num(id){const v=$(id).value;return v===""?null:+v}
 const FILTERS=["media","src","grade","dmin","dmax","ymin","ymax"];
-const active=()=>FILTERS.filter(i=>$(i).value!=="").length+$("story").checked+$("score").checked+($("field").value!=="all");
-function clearFilters(){FILTERS.forEach(i=>$(i).value="");$("story").checked=$("score").checked=false;$("field").value="all"}
+const active=()=>FILTERS.filter(i=>$(i).value!=="").length+$("info").checked+$("score").checked+($("field").value!=="all");
+function clearFilters(){FILTERS.forEach(i=>$(i).value="");$("info").checked=$("score").checked=false;$("field").value="all"}
 function run(){
   words=norm($("q").value).split(/\s+/).filter(Boolean);
   const fl=$("field").value,md=$("media").value,sr=$("src").value,gr=$("grade").value;
-  const a=num("dmin"),b=num("dmax"),y=num("ymin"),z=num("ymax"),st=$("story").checked,sc=$("score").checked;
+  const a=num("dmin"),b=num("dmax"),y=num("ymin"),z=num("ymax"),st=$("info").checked,sc=$("score").checked;
   res=D.filter(e=>words.every(w=>e.f[fl].includes(w))
     &&(!md||(md==="yt"?e.l.some(l=>l.p==="yt"):md==="any"?e.l.length>0:!e.l.length))
     &&(!sr||e.s.some(s=>s[0].startsWith(sr)))&&(!gr||e.gr.includes(+gr))
     &&(a==null||(e.d!=null&&e.d>=a*60))&&(b==null||(e.d!=null&&e.d<=b*60))
     &&(y==null||(e.y!=null&&e.y>=y))&&(z==null||(e.y!=null&&e.y<=z))
-    &&(!st||e.story)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
+    &&(!st||e.info)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
   $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();
   const nf=active();
   $("filters").textContent=nf?"Filters ("+nf+" aan)":"Filters";$("filters").classList.toggle("act",nf>0);
@@ -207,13 +223,13 @@ function play(a){
   const e=D[playing];$("ptitle").textContent=e.t+(e.c?" — "+e.c:"");$("pout").href=a.href;
   const f=el("iframe",{src:"https://www.youtube.com/embed/"+a.dataset.yt+"?autoplay=1&rel=0",allow:"autoplay; encrypted-media; picture-in-picture; fullscreen",allowFullscreen:true,title:"YouTube: "+e.t});
   f.referrerPolicy="strict-origin-when-cross-origin";
-  $("player").hidden=false;placeEmbed();setH(curH(),false);$("frame").append(f);art.scrollIntoView({block:"nearest"})}
+  $("player").hidden=false;placeEmbed();if(flo)place();else setH(curH(),false);$("frame").append(f);art.scrollIntoView({block:"nearest"})}
 $("items").addEventListener("click",ev=>{const a=ev.target.closest("a[data-yt]");
   if(a&&canEmbed&&$("embed").checked&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey){ev.preventDefault();play(a)}});
 $("pclose").onclick=stop;$("pout").addEventListener("click",()=>setTimeout(stop));
 let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,150)});
 ["dmin","dmax","ymin","ymax"].forEach(i=>$(i).addEventListener("input",run));
-["field","sort","media","src","grade","story","score"].forEach(i=>$(i).addEventListener("change",run));
+["field","sort","media","src","grade","info","score"].forEach(i=>$(i).addEventListener("change",run));
 $("jump").addEventListener("change",()=>{const v=$("jump").value;if(v!=="")jump(+v)});
 $("reset").onclick=()=>{clearFilters();$("q").value="";$("sort").value="t";run();$("q").focus()};
 $("nofilter").onclick=()=>{clearFilters();run()};
@@ -223,10 +239,11 @@ $("filters").onclick=()=>showF($("frow").hidden);
 const MIN=190,maxH=()=>Math.max(MIN,Math.round(innerHeight-200));
 // The header scrolls away and comes back on scrolling up; the player sticks below it
 const root=document.documentElement,head=document.querySelector("header");
+let flo=false,fl=null,dockH=0;
 let bar=false,shut=false,lastY=0,quiet=0,hold=false;
 // Keep scrolled-to items clear of header and player; ignore the scroll jumps a layout change causes
 function pad(){quiet=performance.now()+300;
-  root.style.scrollPaddingTop=(bar?head.offsetHeight:0)+($("player").hidden?0:curH())+8+"px"}
+  root.style.scrollPaddingTop=(bar?head.offsetHeight:0)+($("player").hidden||flo?0:curH())+8+"px"}
 function showBar(on){on=on||shut;if(on===bar)return;bar=on;root.classList.toggle("bar",on);const q=quiet;pad();quiet=q}
 addEventListener("scroll",()=>{
   const y=Math.max(0,Math.min(scrollY,root.scrollHeight-innerHeight)),d=y-lastY;
@@ -246,20 +263,56 @@ try{fold(localStorage.getItem("dicht")==="1")}catch{fold(false)}
 head.addEventListener("focusin",()=>{if(scrollY>head.offsetHeight)showBar(true)});
 new ResizeObserver(()=>{root.style.setProperty("--hh",head.offsetHeight+"px");pad()}).observe(head);
 function setH(h,save=true){
-  h=Math.round(Math.max(MIN,Math.min(maxH(),h)));$("player").style.height=h+"px";pad();
+  h=dockH=Math.round(Math.max(MIN,Math.min(maxH(),h)));$("player").style.height=h+"px";pad();
   if(save)try{localStorage.setItem("hoogte",h)}catch{}}
 const curH=()=>$("player").getBoundingClientRect().height;
-$("grip").addEventListener("pointerdown",ev=>{
-  ev.preventDefault();const y=ev.clientY,h=curH(),g=$("grip");g.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
-  const mv=e=>setH(h+e.clientY-y,false);
-  const up=()=>{g.removeEventListener("pointermove",mv);document.body.classList.remove("drag");setH(curH())};
-  g.addEventListener("pointermove",mv);g.addEventListener("lostpointercapture",up,{once:true})});
+// Dragging: start() returns a function that gets the distance moved, and true when released
+function drag(h,start){h.addEventListener("pointerdown",ev=>{
+  if(ev.button||ev.target.closest("a,button,label"))return;
+  ev.preventDefault();const x=ev.clientX,y=ev.clientY,go=start();let dx=0,dy=0;
+  h.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
+  const mv=e=>{dx=e.clientX-x;dy=e.clientY-y;go(dx,dy,false)};
+  h.addEventListener("pointermove",mv);
+  h.addEventListener("lostpointercapture",()=>{h.removeEventListener("pointermove",mv);document.body.classList.remove("drag");go(dx,dy,true)},{once:true})})}
+drag($("grip"),()=>{const h=curH();return(dx,dy,end)=>setH(h+dy,end)});
 $("grip").addEventListener("keydown",ev=>{const d={ArrowUp:-30,ArrowDown:30}[ev.key];if(d){ev.preventDefault();setH(curH()+d)}});
 try{const h=+localStorage.getItem("hoogte");if(h)setH(h,false)}catch{}
+// Floating window. fl: distance to the right edge, top, width and height, so it stays right when the page gets wider
+const MINW=260,clamp=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+function place(){
+  const W=root.clientWidth,H=innerHeight,w=clamp(fl.w,Math.min(MINW,W),W),h=clamp(fl.h,Math.min(MIN,H),H),s=$("player").style;
+  s.width=w+"px";s.height=h+"px";s.right=clamp(fl.r,0,W-w)+"px";s.top=clamp(fl.y,0,H-h)+"px"}
+function box(){const b=$("player").getBoundingClientRect();return{r:root.clientWidth-b.right,y:b.top,w:b.width,h:b.height}}
+function saveF(){try{localStorage.setItem("zweef",flo?JSON.stringify(fl):"")}catch{}}
+function moveTo(n,end){fl=n;place();if(end){fl=box();saveF()}}
+function moved(b,dx,dy,end){moveTo({...b,r:b.r-dx,y:b.y+dy},end)}
+// The opposite corner stays where it is
+function sized(b,dx,dy,left,end){
+  const W=root.clientWidth,w=left?clamp(b.w-dx,MINW,W-b.r):clamp(b.w+dx,MINW,b.w+b.r);
+  moveTo({r:left?b.r:b.r+b.w-w,y:b.y,w,h:clamp(b.h+dy,MIN,innerHeight-b.y)},end)}
+function setFloat(on){
+  const p=$("player"),t=on?"Zet de video weer vast bovenaan":"Laat de video zweven";
+  if(on&&!fl){ // start top right, as high as the fixed player and 4:3
+    const W=root.clientWidth-32,h=Math.min(curH(),W*3/4);
+    fl={r:16,y:Math.max(0,head.getBoundingClientRect().bottom)+8,w:h*4/3,h}}
+  flo=on;p.classList.toggle("float",on);p.style.cssText="";
+  $("pfloat").title=t;$("pfloat").setAttribute("aria-label",t);
+  $("pfloat").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/>'+(on?'<path class="full" d="M5 6.5h14v5H5z"/>':'<path class="full" d="M12 6.5h7v6h-7z"/>')+"</svg>";
+  if(on){place();$("pbar").tabIndex=0;$("pbar").setAttribute("role","group");$("pbar").setAttribute("aria-label","Videovenster verplaatsen, met de pijltjestoetsen")}
+  else{fl=null;["tabindex","role","aria-label"].forEach(a=>$("pbar").removeAttribute(a));if(dockH)setH(dockH,false)}
+  placeEmbed();pad()}
+$("pfloat").onclick=()=>{setFloat(!flo);saveF()};
+drag($("pbar"),()=>{if(!flo)return()=>{};const b=box();return(dx,dy,end)=>moved(b,dx,dy,end)});
+[["rl",true],["rr",false]].forEach(([i,left])=>drag($(i),()=>{const b=box();return(dx,dy,end)=>sized(b,dx,dy,left,end)}));
+const ARROW={ArrowLeft:[-30,0],ArrowRight:[30,0],ArrowUp:[0,-30],ArrowDown:[0,30]};
+$("pbar").addEventListener("keydown",ev=>{const a=ARROW[ev.key];if(a&&flo&&ev.target===$("pbar")){ev.preventDefault();moved(box(),...a,true)}});
+$("rl").addEventListener("keydown",ev=>{const a=ARROW[ev.key];if(a){ev.preventDefault();sized(box(),...a,true,true)}});
+addEventListener("resize",()=>{if(flo)place()});
 try{$("embed").checked=localStorage.getItem("embed")!=="0"}catch{}
-// The checkbox sits in the video bar while a video is open, otherwise in the header
-function placeEmbed(){if(!$("player").hidden)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
-placeEmbed();
+// The checkbox sits in the fixed video bar while a video is open, otherwise in the header
+function placeEmbed(){if(!$("player").hidden&&!flo)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
+try{const o=JSON.parse(localStorage.getItem("zweef")||"null");if(o&&["r","y","w","h"].every(k=>Number.isFinite(o[k])))fl=o}catch{}
+setFloat(!!fl);
 $("embed").addEventListener("change",()=>{if(!$("embed").checked){stop();$("embed").focus()}try{localStorage.setItem("embed",$("embed").checked?"1":"0")}catch{}});
 // Opened as a file: YouTube refuses to embed (error 153), so links always open in a new tab.
 if(!canEmbed)$("elabel").replaceChildren("YouTube opent in een nieuw tabblad");
