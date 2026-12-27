@@ -33,7 +33,7 @@ header,#player{transition:top .2s}
 [hidden]{display:none!important}
 #pbar{display:flex;gap:12px;align-items:center;padding:6px 16px;background:#111827}
 #ptitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 75%}#elabel,#pout,#psize{order:1}#pbar .wide{display:none}#pbar button{padding:3px 7px}#pout{margin-left:auto}}
+@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 75%}#elabel,#pout{order:1}#pbar .wide{display:none}#pbar button{padding:3px 7px}#pout{margin-left:auto}}
 #pbar a{color:#a9c6ff;white-space:nowrap}
 #pbar button{background:#1f2937;color:#fff;border-color:#4b5563}
 #frame{flex:1;min-height:0}
@@ -101,7 +101,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
   </div>
 </header>
 <section id="player" hidden aria-label="Videovenster">
-  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="psize" type="button">Kleiner</button><button id="pclose" type="button">Sluiten</button></div>
+  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pclose" type="button">Sluiten</button></div>
   <div id="frame"></div>
   <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Hoogte van het videovenster" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
 </section>
@@ -215,40 +215,38 @@ let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,1
 $("jump").addEventListener("change",()=>{const v=$("jump").value;if(v!=="")jump(+v)});
 $("reset").onclick=()=>{clearFilters();$("q").value="";$("sort").value="t";run();$("q").focus()};
 $("nofilter").onclick=()=>{clearFilters();run()};
-function showF(on){$("frow").hidden=!on;$("filters").setAttribute("aria-expanded",on)}
+function showF(on){hold=true;$("frow").hidden=!on;$("filters").setAttribute("aria-expanded",on)}
 $("filters").onclick=()=>showF($("frow").hidden);
-// Player height: drag the grip, use the arrow keys, or the button
+// Player height: drag the grip or use the arrow keys
 const MIN=190,maxH=()=>Math.max(MIN,Math.round(innerHeight-200));
-let normal=Math.round(innerHeight*.42);
 // The header scrolls away and comes back on scrolling up; the player sticks below it
 const root=document.documentElement,head=document.querySelector("header");
-let bar=false,shut=false,lastY=0,quiet=0;
+let bar=false,shut=false,lastY=0,quiet=0,hold=false;
 // Keep scrolled-to items clear of header and player; ignore the scroll jumps a layout change causes
 function pad(){quiet=performance.now()+300;
   root.style.scrollPaddingTop=(bar?head.offsetHeight:0)+($("player").hidden?0:curH())+8+"px"}
 function showBar(on){on=on||shut;if(on===bar)return;bar=on;root.classList.toggle("bar",on);const q=quiet;pad();quiet=q}
 addEventListener("scroll",()=>{
   const y=Math.max(0,Math.min(scrollY,root.scrollHeight-innerHeight)),d=y-lastY;
-  if(performance.now()<quiet){lastY=y;return}
+  if(hold||performance.now()<quiet){lastY=y;return}
   if(Math.abs(d)<6)return;
   lastY=y;$("jump").value="";showBar(d<0)},{passive:true});
+// Opening the header or filters makes the browser shift the page; keep the header until the user really scrolls
+["wheel","touchmove","pointerdown","keydown"].forEach(t=>addEventListener(t,()=>{hold=false},{passive:true}));
 // Folded: only the title line stays, always in view, until the user opens it again
 function fold(on){
   shut=on;root.classList.toggle("shut",on);$("hbody").hidden=on;
   const t=on?"Zoekbalk openklappen":"Zoekbalk dichtklappen";
   $("fold").title=t;$("fold").setAttribute("aria-label",t);$("fold").setAttribute("aria-expanded",!on);
-  showBar(on||scrollY>0)}
+  showBar(on||scrollY>0);hold=!on}
 $("fold").onclick=()=>{fold(!shut);try{localStorage.setItem("dicht",shut?"1":"0")}catch{}};
 try{fold(localStorage.getItem("dicht")==="1")}catch{fold(false)}
 head.addEventListener("focusin",()=>{if(scrollY>head.offsetHeight)showBar(true)});
 new ResizeObserver(()=>{root.style.setProperty("--hh",head.offsetHeight+"px");pad()}).observe(head);
 function setH(h,save=true){
   h=Math.round(Math.max(MIN,Math.min(maxH(),h)));$("player").style.height=h+"px";pad();
-  if(h>MIN+20)normal=h;
-  $("psize").textContent=h>MIN+20?"Kleiner":"Groter";
   if(save)try{localStorage.setItem("hoogte",h)}catch{}}
 const curH=()=>$("player").getBoundingClientRect().height;
-$("psize").onclick=()=>setH(curH()>MIN+20?MIN:normal);
 $("grip").addEventListener("pointerdown",ev=>{
   ev.preventDefault();const y=ev.clientY,h=curH(),g=$("grip");g.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
   const mv=e=>setH(h+e.clientY-y,false);
