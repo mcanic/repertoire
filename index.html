@@ -49,12 +49,17 @@ header,#player{transition:top .2s}
 #player.float{position:fixed;z-index:3;min-height:0;padding-bottom:16px;background:#111827;border-radius:8px;box-shadow:0 0 0 1px #4b5563,0 8px 28px #0009;transition:none}
 .float #grip{display:none}
 .float #pbar{flex-wrap:nowrap;gap:8px;padding:6px 8px;cursor:move;touch-action:none;user-select:none}
-.float #ptitle{flex:1 1 0;min-width:0}.float #pout{order:0;margin:0}
+.float #ptitle{flex:1 1 0;min-width:0}.float #pout{order:0;margin:0;overflow:hidden;text-overflow:ellipsis}
 .float .corner{display:block;position:absolute;bottom:0;width:32px;height:16px;touch-action:none}
 .corner::before{content:"";position:absolute;bottom:4px;width:9px;height:9px;border-bottom:2px solid #94a3b8}
 #rl{left:0;cursor:nesw-resize}#rl::before{left:4px;border-left:2px solid #94a3b8}
 #rr{right:0;cursor:nwse-resize}#rr::before{right:4px;border-right:2px solid #94a3b8}
 .corner:hover::before,.corner:focus-visible::before{border-color:#fff}
+/* Docked to the side on a wide screen: the video takes the right half, the page the left half */
+#player.side{position:fixed;top:0;right:0;bottom:0;width:50%;height:auto!important;min-height:0;transition:none}
+.side #grip{display:none}
+.split body{padding-right:50%}
+@media (max-width:1099px){#pbar #pside{display:none}}
 .drag #frame{pointer-events:none}.drag{user-select:none}
 #list{padding:10px 8px 40px}
 #filters.act{border-color:#d97706;font-weight:600}
@@ -115,7 +120,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
   </div>
 </header>
 <section id="player" hidden aria-label="Videovenster">
-  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pfloat" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pfloat" type="button"></button><button id="pside" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div id="frame"></div>
   <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Hoogte van het videovenster" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
   <div id="rl" class="corner" role="group" aria-label="Grootte van het videovenster, met de pijltjestoetsen" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
@@ -217,16 +222,17 @@ function run(){
   const extra=nf?" ("+nf+(nf===1?" filter":" filters")+" aan)":"";
   $("count").textContent=(res.length?res.length.toLocaleString("nl")+" van "+D.length.toLocaleString("nl")+" stukken":"Geen stukken gevonden")+extra;
 }
-function stop(){$("frame").replaceChildren();$("player").hidden=true;placeEmbed();pad();playing=null;document.querySelectorAll("article.on").forEach(x=>x.classList.remove("on"))}
+function stop(){$("frame").replaceChildren();$("player").hidden=true;split();placeEmbed();pad();playing=null;document.querySelectorAll("article.on").forEach(x=>x.classList.remove("on"))}
 function play(a){
-  const art=a.closest("article");stop();playing=+art.dataset.i;art.classList.add("on");
+  const art=a.closest("article");keep(art,()=>{stop();playing=+art.dataset.i;art.classList.add("on");
   const e=D[playing];$("ptitle").textContent=e.t+(e.c?" — "+e.c:"");$("pout").href=a.href;
   const f=el("iframe",{src:"https://www.youtube.com/embed/"+a.dataset.yt+"?autoplay=1&rel=0",allow:"autoplay; encrypted-media; picture-in-picture; fullscreen",allowFullscreen:true,title:"YouTube: "+e.t});
   f.referrerPolicy="strict-origin-when-cross-origin";
-  $("player").hidden=false;placeEmbed();if(flo)place();else setH(curH(),false);$("frame").append(f);art.scrollIntoView({block:"nearest"})}
+  $("player").hidden=false;split();placeEmbed();if(flo)place();else if(!side)setH(curH(),false);$("frame").append(f)});art.scrollIntoView({block:"nearest"})}
 $("items").addEventListener("click",ev=>{const a=ev.target.closest("a[data-yt]");
   if(a&&canEmbed&&$("embed").checked&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey){ev.preventDefault();play(a)}});
-$("pclose").onclick=stop;$("pout").addEventListener("click",()=>setTimeout(stop));
+const close=()=>keep(inView(),stop);
+$("pclose").onclick=close;$("pout").addEventListener("click",()=>setTimeout(close));
 let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,150)});
 ["dmin","dmax","ymin","ymax"].forEach(i=>$(i).addEventListener("input",run));
 ["field","sort","media","src","grade","info","score"].forEach(i=>$(i).addEventListener("change",run));
@@ -239,11 +245,11 @@ $("filters").onclick=()=>showF($("frow").hidden);
 const MIN=190,maxH=()=>Math.max(MIN,Math.round(innerHeight-200));
 // The header scrolls away and comes back on scrolling up; the player sticks below it
 const root=document.documentElement,head=document.querySelector("header");
-let flo=false,fl=null,dockH=0;
+let flo=false,fl=null,dockH=0,wantSide=false,side=false;
 let bar=false,shut=false,lastY=0,quiet=0,hold=false;
 // Keep scrolled-to items clear of header and player; ignore the scroll jumps a layout change causes
 function pad(){quiet=performance.now()+300;
-  root.style.scrollPaddingTop=(bar?head.offsetHeight:0)+($("player").hidden||flo?0:curH())+8+"px"}
+  root.style.scrollPaddingTop=(bar?head.offsetHeight:0)+($("player").hidden||flo||side?0:curH())+8+"px"}
 function showBar(on){on=on||shut;if(on===bar)return;bar=on;root.classList.toggle("bar",on);const q=quiet;pad();quiet=q}
 addEventListener("scroll",()=>{
   const y=Math.max(0,Math.min(scrollY,root.scrollHeight-innerHeight)),d=y-lastY;
@@ -301,7 +307,31 @@ function setFloat(on){
   if(on){place();$("pbar").tabIndex=0;$("pbar").setAttribute("role","group");$("pbar").setAttribute("aria-label","Videovenster verplaatsen, met de pijltjestoetsen")}
   else{fl=null;["tabindex","role","aria-label"].forEach(a=>$("pbar").removeAttribute(a));if(dockH)setH(dockH,false)}
   placeEmbed();pad()}
-$("pfloat").onclick=()=>{setFloat(!flo);saveF()};
+$("pfloat").onclick=()=>keep(inView(),()=>{setSide(false);setFloat(!flo);saveF()});
+// Docked to the side. wantSide is the choice; side is whether it applies now, as the screen must be wide enough
+const wide=matchMedia("(min-width:1100px)");
+function split(){root.classList.toggle("split",side&&!$("player").hidden)}
+// The page gets narrower or wider: keep this piece at the same height on the screen
+function inView(){const top=Math.max(0,head.getBoundingClientRect().bottom),ok=x=>{const b=x.getBoundingClientRect();return b.bottom>top&&b.top<innerHeight};
+  const on=document.querySelector("article.on");return on&&ok(on)?on:[...$("items").children].find(ok)}
+function keep(art,change){
+  const was=root.classList.contains("split"),y=art?.getBoundingClientRect().top;
+  change();
+  if(art&&(was||root.classList.contains("split")))scrollBy(0,art.getBoundingClientRect().top-y)}
+function layout(){
+  const p=$("player"),t=wantSide?"Zet de video weer vast bovenaan":"Zet de video rechts naast de lijst";
+  side=wantSide&&wide.matches;p.classList.toggle("side",side);split();
+  if(!side&&!flo&&!p.hidden)setH(curH(),false);
+  $("pside").title=t;$("pside").setAttribute("aria-label",t);
+  $("pside").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path class="full" d="'+(wantSide?"M5 6.5h14v5H5z":"M12 6.5h7v11h-7z")+'"/></svg>';
+  // Always in the order top, window, side; moving a button drops its focus, so give it back
+  const f=document.activeElement;if(wantSide)$("pside").after($("pfloat"));else $("pside").before($("pfloat"));f?.focus({preventScroll:true});
+  placeEmbed();pad()}
+function setSide(on){
+  if(on&&flo){setFloat(false);saveF()}
+  wantSide=on;layout();try{localStorage.setItem("zij",on?"1":"0")}catch{}}
+$("pside").onclick=()=>{const a=inView();keep(a,()=>setSide(!wantSide));a?.scrollIntoView({block:"nearest"})};
+wide.addEventListener("change",()=>keep(inView(),layout));
 drag($("pbar"),()=>{if(!flo)return()=>{};const b=box();return(dx,dy,end)=>moved(b,dx,dy,end)});
 [["rl",true],["rr",false]].forEach(([i,left])=>drag($(i),()=>{const b=box();return(dx,dy,end)=>sized(b,dx,dy,left,end)}));
 const ARROW={ArrowLeft:[-30,0],ArrowRight:[30,0],ArrowUp:[0,-30],ArrowDown:[0,30]};
@@ -310,9 +340,12 @@ $("rl").addEventListener("keydown",ev=>{const a=ARROW[ev.key];if(a){ev.preventDe
 addEventListener("resize",()=>{if(flo)place()});
 try{$("embed").checked=localStorage.getItem("embed")!=="0"}catch{}
 // The checkbox sits in the fixed video bar while a video is open, otherwise in the header
-function placeEmbed(){if(!$("player").hidden&&!flo)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
+function placeEmbed(){if(!$("player").hidden&&!flo&&!side)$("pout").before($("elabel"));else $("crow").prepend($("elabel"))}
 try{const o=JSON.parse(localStorage.getItem("zweef")||"null");if(o&&["r","y","w","h"].every(k=>Number.isFinite(o[k])))fl=o}catch{}
 setFloat(!!fl);
+// To the side unless the user chose otherwise
+wantSide=!flo;try{if(localStorage.getItem("zij")==="0")wantSide=false}catch{}
+layout();
 $("embed").addEventListener("change",()=>{if(!$("embed").checked){stop();$("embed").focus()}try{localStorage.setItem("embed",$("embed").checked?"1":"0")}catch{}});
 // Opened as a file: YouTube refuses to embed (error 153), so links always open in a new tab.
 if(!canEmbed)$("elabel").replaceChildren("YouTube opent in een nieuw tabblad");
