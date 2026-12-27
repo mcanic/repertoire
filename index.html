@@ -55,10 +55,16 @@ header,#player{transition:top .2s}
 #rl{left:0;cursor:nesw-resize}#rl::before{left:4px;border-left:2px solid #94a3b8}
 #rr{right:0;cursor:nwse-resize}#rr::before{right:4px;border-right:2px solid #94a3b8}
 .corner:hover::before,.corner:focus-visible::before{border-color:#fff}
-/* Docked to the side on a wide screen: the video takes the right half, the page the left half */
-#player.side{position:fixed;top:0;right:0;bottom:0;width:50%;height:auto!important;min-height:0;transition:none}
+/* Docked to the side on a wide screen: the video takes the right half, or the width it was dragged to */
+:root{--side:clamp(360px,var(--sw,50%),100% - 420px)}
+#player.side{position:fixed;top:0;right:0;bottom:0;width:var(--side);height:auto!important;min-height:0;padding-left:14px;background:#111827;transition:none}
+#wgrip{display:none}
 .side #grip{display:none}
-.split body{padding-right:50%}
+.side #wgrip{position:absolute;left:0;top:0;bottom:0;width:14px;display:flex;align-items:center;justify-content:center;cursor:ew-resize;touch-action:none}
+#wgrip::before{content:"";width:4px;height:64px;border-radius:2px;background:#94a3b8}
+#wgrip:hover::before,#wgrip:focus-visible::before{background:#fff}
+#wgrip:focus-visible{outline-offset:-2px}
+.split body{padding-right:var(--side)}
 @media (max-width:1099px){#pbar #pside{display:none}}
 .drag #frame{pointer-events:none}.drag{user-select:none}
 #list{padding:10px 8px 40px}
@@ -123,6 +129,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
   <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pfloat" type="button"></button><button id="pside" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div id="frame"></div>
   <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Hoogte van het videovenster" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
+  <div id="wgrip" role="separator" aria-orientation="vertical" aria-label="Breedte van het videovenster" tabindex="0" title="Sleep om het venster smaller of breder te maken"></div>
   <div id="rl" class="corner" role="group" aria-label="Grootte van het videovenster, met de pijltjestoetsen" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
   <div id="rr" class="corner" aria-hidden="true" title="Sleep om het venster kleiner of groter te maken"></div>
 </section>
@@ -331,6 +338,18 @@ function setSide(on){
   if(on&&flo){setFloat(false);saveF()}
   wantSide=on;layout();try{localStorage.setItem("zij",on?"1":"0")}catch{}}
 $("pside").onclick=()=>{const a=inView();keep(a,()=>setSide(!wantSide));a?.scrollIntoView({block:"nearest"})};
+// Width at the side: drag the grip or use the arrow keys. Kept as a percentage, so it follows the window; the CSS sets the limits
+const setSW=p=>root.style.setProperty("--sw",p+"%"),curW=()=>$("player").getBoundingClientRect().width;
+function sideW(){
+  const w=curW(),a=inView(),y=a?.getBoundingClientRect().top;
+  return(dx,end)=>{
+    setSW((w-dx)/root.clientWidth*100);
+    if(a)scrollBy(0,a.getBoundingClientRect().top-y);
+    pad();
+    if(end){const p=+(curW()/root.clientWidth*100).toFixed(2);setSW(p);try{localStorage.setItem("breedte",p)}catch{}}}}
+drag($("wgrip"),()=>{const go=sideW();return(dx,dy,end)=>go(dx,end)});
+$("wgrip").addEventListener("keydown",ev=>{const d={ArrowLeft:-30,ArrowRight:30}[ev.key];if(d){ev.preventDefault();sideW()(d,true)}});
+try{const p=+localStorage.getItem("breedte");if(p)setSW(p)}catch{}
 wide.addEventListener("change",()=>keep(inView(),layout));
 drag($("pbar"),()=>{if(!flo)return()=>{};const b=box();return(dx,dy,end)=>moved(b,dx,dy,end)});
 [["rl",true],["rr",false]].forEach(([i,left])=>drag($(i),()=>{const b=box();return(dx,dy,end)=>sized(b,dx,dy,left,end)}));
