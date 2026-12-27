@@ -85,17 +85,17 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
 #more{height:1px}
 /* Scrollbar for the whole result, also the pieces that are not loaded yet; replaces the browser's own */
 .rail{scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
-.rail #list{padding-right:52px}
-#rail{position:fixed;right:0;bottom:0;z-index:1;width:46px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.rail #list{padding-right:43px}
+#rail{position:fixed;right:0;bottom:0;z-index:1;width:42px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .split #rail{right:var(--side)}
 #rail::before{content:"";position:absolute;right:5px;top:4px;bottom:4px;width:8px;border-radius:4px;background:var(--line)}
-#rail i{position:absolute;right:18px;transform:translateY(-50%);font:600 11px/1 "Segoe UI",Arial,sans-serif;color:var(--mut)}
+#rail i{position:absolute;right:17px;transform:translateY(-50%);font:600 11px/1 "Segoe UI",Arial,sans-serif;color:var(--mut)}
 #rail i:hover,#rail i.now{color:var(--link)}
 #thumb{position:absolute;right:3px;top:0;width:12px;border-radius:6px;background:var(--mut);will-change:transform}
 #rail:hover #thumb,.drag #thumb{background:var(--link)}
-#tip{position:absolute;right:50px;transform:translateY(-50%);width:max-content;max-width:min(320px,60vw);padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--bg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+#tip{position:absolute;right:46px;transform:translateY(-50%);width:max-content;max-width:min(320px,60vw);padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--bg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 #tip b{margin-right:8px}
-#up{position:fixed;bottom:14px;z-index:1;margin-right:56px;background:var(--card);box-shadow:0 2px 8px #0004}
+#up{position:fixed;bottom:14px;z-index:1;margin-right:48px;background:var(--card);box-shadow:0 2px 8px #0004}
 #up{right:0}.split #up{right:var(--side)}
 </style>
 </head>
@@ -334,7 +334,7 @@ function marks(fresh){
   const h=rail.clientHeight-40,out=[];
   if(h>0&&groups.length>1)for(const m of groups){m.y=20+m.i/Math.max(1,res.length-1)*h;if(out.every(o=>Math.abs(o.y-m.y)>=13))out.push(m)}
   $("marks").replaceChildren(...out.sort((a,b)=>a.i-b.i).map(m=>{
-    const n=el("i",{textContent:m.g.replace(" min","′").replace("voor ","<").replace(/^(\d{4})-.*/,"$1").replace("(overig)","…")});
+    const n=el("i",{textContent:m.g.replace(/-\d+ min/,"′").replace(" min","′").replace("voor 1900","oud").replace(/^(\d{4})-.*/,"$1").replace("(overig)","…")});
     n.dataset.i=m.i;n.style.top=m.y+"px";return n}))}
 function railTo(p){
   quiet=performance.now()+300;$("jump").value="";
