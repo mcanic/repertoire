@@ -141,6 +141,7 @@ function hl(text){
   out.push(text.slice(p));return out;
 }
 function meta(label,v){return v?[el("div",{className:"meta"},label+": ",...hl(v))]:[]}
+function sites(label,urls){if(!urls||!urls.length)return [];const m=el("div",{className:"meta"},label+": ");urls.forEach((u,k)=>m.append(k?" / ":"",link(u,new URL(u).hostname.replace(/^www\./,""))));return [m]}
 function card(e){
   const a=el("article");a.dataset.i=e.i;if(playing===e.i)a.className="on";
   const sub=[e.c,e.a].filter(Boolean).join(" — ");
@@ -158,8 +159,9 @@ function card(e){
       if(l.u){const x=link(l.u,l.x||l.u);if(l.id){x.dataset.yt=l.id}li.append(x)}else li.append(l.x);
       ul.append(li)});
     a.append(ul)}
-  if(e.story){const d=el("details",null,el("summary",{textContent:"Verhaal"}),el("p",null,...hl(e.story)));
+  if(e.story){const d=el("details",null,el("summary",{textContent:"Verhaal"}),el("p",null,...hl(e.story)),...sites("Bron verhaal",e.story_src));
     if(words.length&&words.some(w=>e.f.v.includes(w))&&!words.every(w=>(e.f.t+e.f.c+e.f.a+e.f.g).includes(w)))d.open=true;a.append(d)}
+  else a.append(...sites("Meer lezen",e.story_links));
   return a}
 function more(){const f=document.createDocumentFragment();res.slice(shown,shown+60).forEach(e=>f.append(card(e)));shown=Math.min(shown+60,res.length);$("items").append(f)}
 // Jump list: the groups follow the chosen sorting (letter, minutes or decade)

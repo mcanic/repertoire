@@ -34,6 +34,9 @@ Altijd aanwezig (leeg = `""`, `null` of `[]`):
 
 Alleen als het bekend is: `year`, `grade`, `genre`, `theme`, `instrumentation`, `publisher`, `score_preview` (url), `story`.
 
+- `story_src`: lijst van urls waar het verhaal op gebaseerd is. Staat op de pagina als "Bron verhaal".
+- `story_links`: lijst van urls met informatie over een stuk zonder verhaal. Staat op de pagina als "Meer lezen".
+
 ## Regels bij het bijwerken (ook voor AI)
 
 - Houd één stuk per regel en geldige JSON. Sla op als UTF-8.
