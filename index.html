@@ -91,7 +91,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
 #rail::before{content:"";position:absolute;right:5px;top:4px;bottom:4px;width:8px;border-radius:4px;background:var(--line)}
 #rail i{position:absolute;right:18px;transform:translateY(-50%);font:600 11px/1 "Segoe UI",Arial,sans-serif;color:var(--mut)}
 #rail i:hover,#rail i.now{color:var(--link)}
-#thumb{position:absolute;right:3px;top:0;width:12px;border-radius:6px;background:var(--mut)}
+#thumb{position:absolute;right:3px;top:0;width:12px;border-radius:6px;background:var(--mut);will-change:transform}
 #rail:hover #thumb,.drag #thumb{background:var(--link)}
 #tip{position:absolute;right:50px;transform:translateY(-50%);width:max-content;max-width:min(320px,60vw);padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--bg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 #tip b{margin-right:8px}
@@ -238,7 +238,7 @@ function run(){
     &&(a==null||(e.d!=null&&e.d>=a*60))&&(b==null||(e.d!=null&&e.d<=b*60))
     &&(y==null||(e.y!=null&&e.y>=y))&&(z==null||(e.y!=null&&e.y<=z))
     &&(!st||e.info)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
-  $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();marks();drawRail();
+  $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();marks(true);drawRail();
   const nf=active();
   $("filters").textContent=nf?"Filters ("+nf+" aan)":"Filters";$("filters").classList.toggle("act",nf>0);
   $("nofilter").hidden=!nf;
@@ -300,7 +300,7 @@ function pieceAt(y){
   const c=$("items").children;let a=0,b=c.length-1;if(b<0)return 0;
   while(a<b){const m=(a+b+1)>>1;if(c[m].getBoundingClientRect().top<=y)a=m;else b=m-1}
   const r=c[a].getBoundingClientRect();return a+Math.max(0,Math.min(1,(y-r.top)/r.height))}
-function setThumb(p){thumb.style.top=p*(rail.clientHeight-thumb.offsetHeight)+"px"}
+function setThumb(p){thumb.style.transform="translateY("+p*(rail.clientHeight-thumb.offsetHeight)+"px)"}
 function drawRail(){
   const on=root.scrollHeight>innerHeight+1&&res.length>1,top=viewTop();
   rail.hidden=!on;root.classList.toggle("rail",on);$("up").hidden=!on||scrollY<innerHeight;
@@ -315,10 +315,14 @@ function drawRail(){
   now?.classList.add("now")}
 function railSoon(){railJob||=requestAnimationFrame(()=>{railJob=0;drawRail()})}
 // Letters, minutes or decades along the bar, following the sorting; where they would overlap, the largest group stays
-function marks(){
-  const of=GROUP[$("sort").value][1],h=rail.clientHeight-40,all=new Map(),out=[];
-  res.forEach((e,i)=>{const g=of(e),m=all.get(g);if(m)m.n++;else all.set(g,{g,i,n:1,y:20+i/Math.max(1,res.length-1)*h})});
-  if(h>0&&all.size>1)for(const m of [...all.values()].sort((a,b)=>b.n-a.n))if(out.every(o=>Math.abs(o.y-m.y)>=13))out.push(m);
+let groups=[];
+function marks(fresh){
+  if(fresh){
+    const of=GROUP[$("sort").value][1],all=new Map();
+    res.forEach((e,i)=>{const g=of(e),m=all.get(g);if(m)m.n++;else all.set(g,{g,i,n:1})});
+    groups=[...all.values()].sort((a,b)=>b.n-a.n)}
+  const h=rail.clientHeight-40,out=[];
+  if(h>0&&groups.length>1)for(const m of groups){m.y=20+m.i/Math.max(1,res.length-1)*h;if(out.every(o=>Math.abs(o.y-m.y)>=13))out.push(m)}
   $("marks").replaceChildren(...out.sort((a,b)=>a.i-b.i).map(m=>{
     const n=el("i",{textContent:m.g.replace(" min","′").replace("voor ","<").replace(/^(\d{4})-.*/,"$1").replace("(overig)","…")});
     n.dataset.i=m.i;n.style.top=m.y+"px";return n}))}
@@ -336,24 +340,36 @@ function showTip(y,i){
   const e=res[i??Math.min(res.length-1,Math.floor(railP(y)*Math.max(0,res.length-vis)))],r=rail.getBoundingClientRect();if(!e)return;
   tip.replaceChildren(el("b",{textContent:GROUP[$("sort").value][1](e)}),e.t);tip.hidden=false;
   tip.style.top=Math.max(18,Math.min(r.height-18,y-r.top))+"px"}
+// Building the pieces takes time. With a mouse the list follows along; with a finger only the bar and label move,
+// and the list follows when the finger rests or lets go. Many pieces to build: always wait for one of those
+const far=p=>p*res.length-shown>300;
 rail.addEventListener("pointerdown",ev=>{
-  if(ev.button)return;ev.preventDefault();
+  if(ev.button||!ev.isPrimary)return;ev.preventDefault();
   if(head.getBoundingClientRect().bottom>0)showBar(true); // else the header scrolls away under the pointer
-  const m=ev.target.closest("i"),t=thumb.getBoundingClientRect(),on=ev.target===thumb;
-  if(m){showTip(ev.clientY,+m.dataset.i);jump(+m.dataset.i);return}
-  grab={off:on?ev.clientY-t.top:t.height/2,y:ev.clientY,job:0};
+  const m=ev.target.closest("i"),t=thumb.getBoundingClientRect(),on=ev.target===thumb,y=ev.clientY;
+  if(grab)clearTimeout(grab.wait);
+  grab={off:on?y-t.top:t.height/2,y,y0:y,job:0,wait:0,touch:ev.pointerType!=="mouse",mark:m?+m.dataset.i:null,moved:!on&&!m};
   rail.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
-  if(!on){const p=railP(ev.clientY);setThumb(p);railTo(p)}
-  showTip(ev.clientY)});
+  if(grab.moved){const p=railP(y);setThumb(p);if(!grab.touch&&!far(p))railTo(p)}
+  showTip(y,grab.mark??undefined)});
 rail.addEventListener("pointermove",ev=>{
   if(!grab){if(ev.pointerType==="mouse"){const m=ev.target.closest("i");showTip(ev.clientY,m?+m.dataset.i:undefined)}return}
-  grab.y=ev.clientY;grab.moved=true;
-  grab.job||=requestAnimationFrame(()=>{if(!grab)return;grab.job=0;const p=railP(grab.y);setThumb(p);showTip(grab.y);
-    // Far below what is loaded: wait until the pointer rests, so dragging stays smooth
-    clearTimeout(grab.wait);if(p*res.length-shown>300)grab.wait=setTimeout(()=>railTo(p),120);else railTo(p)})});
+  if(grab.end||!ev.isPrimary)return;
+  grab.y=ev.clientY;
+  if(!grab.moved&&Math.abs(grab.y-grab.y0)<4)return; // a tap on a letter, not a drag
+  grab.moved=true;grab.mark=null;
+  grab.job||=requestAnimationFrame(()=>{
+    if(!grab||grab.end)return;grab.job=0;const p=railP(grab.y);setThumb(p);showTip(grab.y);
+    clearTimeout(grab.wait);
+    if(!grab.touch&&!far(p))railTo(p);
+    else if(!grab.touch||!far(p))grab.wait=setTimeout(()=>railTo(p),grab.touch?180:120)})});
 rail.addEventListener("lostpointercapture",()=>{
-  if(!grab)return;const g=grab;cancelAnimationFrame(g.job);clearTimeout(g.wait);if(g.moved)railTo(railP(g.y));
-  grab=null;tip.hidden=true;document.body.classList.remove("drag");railSoon()});
+  if(!grab||grab.end)return;const g=grab;g.end=true;cancelAnimationFrame(g.job);clearTimeout(g.wait);
+  const p=railP(g.y),i=g.mark;document.body.classList.remove("drag");
+  if(g.moved)setThumb(p);
+  const go=()=>{if(grab!==g)return;if(i!=null)jump(i);else if(g.moved)railTo(p);grab=null;tip.hidden=true;railSoon()};
+  // Let the screen show the bar and label in place before the building starts
+  if(i!=null?i-shown>300:g.moved&&far(p))g.wait=setTimeout(go,40);else go()});
 rail.addEventListener("pointerleave",()=>{if(!grab)tip.hidden=true});
 $("up").onclick=()=>{scrollTo(0,0);showBar(true)};
 addEventListener("scroll",railSoon,{passive:true});addEventListener("resize",railSoon);
