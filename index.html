@@ -32,8 +32,8 @@ header,#player{transition:top .2s}
 #player{position:sticky;top:0;z-index:1;display:flex;flex-direction:column;height:42vh;min-height:190px;overflow:hidden;background:#000;color:#fff}
 [hidden]{display:none!important}
 #pbar{display:flex;gap:12px;align-items:center;padding:6px 16px;background:#111827}
-#ptitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 calc(100% - 100px)}#elabel,#pout{order:1}#pbar button{padding:4px 6px}#pout{margin-left:auto}}
+#ptitle{cursor:text;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){#pbar{flex-wrap:wrap;gap:4px 8px;padding:6px 8px;font-size:13px}#ptitle{flex:1 0 calc(100% - 100px)}#elabel,#pout,#pcopy{order:1}#pbar button{padding:4px 6px}#pout{margin-left:auto}}
 #pbar a{color:#a9c6ff;white-space:nowrap}
 #pbar button{background:#1f2937;color:#fff;border-color:#4b5563}
 #pbar button{display:flex;padding:5px 7px}#pbar button:hover{background:#374151}
@@ -49,7 +49,7 @@ header,#player{transition:top .2s}
 #player.float{position:fixed;z-index:3;min-height:0;padding-bottom:16px;background:#111827;border-radius:8px;box-shadow:0 0 0 1px #4b5563,0 8px 28px #0009;transition:none}
 .float #grip{display:none}
 .float #pbar{flex-wrap:nowrap;gap:8px;padding:6px 8px;cursor:move;touch-action:none;user-select:none}
-.float #ptitle{flex:1 1 0;min-width:0}.float #pout{order:0;margin:0;overflow:hidden;text-overflow:ellipsis}
+.float #ptitle{flex:1 1 0;min-width:0;cursor:move;user-select:text;-webkit-user-select:text}.drag #ptitle{user-select:none;-webkit-user-select:none}.float #pcopy{order:0}.float #pout{order:0;margin:0;overflow:hidden;text-overflow:ellipsis}
 .float .corner{display:block;position:absolute;bottom:0;width:32px;height:16px;touch-action:none}
 .corner::before{content:"";position:absolute;bottom:4px;width:9px;height:9px;border-bottom:2px solid #94a3b8}
 #rl{left:0;cursor:nesw-resize}#rl::before{left:4px;border-left:2px solid #94a3b8}
@@ -140,7 +140,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
   </div>
 </header>
 <section id="player" hidden aria-label="Videovenster">
-  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pfloat" type="button"></button><button id="pside" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div id="pbar"><span id="ptitle"></span><a id="pout" target="_blank" rel="noopener">Open op YouTube</a><button id="pcopy" type="button"></button><button id="pfloat" type="button"></button><button id="pside" type="button"></button><button id="pclose" type="button" title="Sluiten" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div id="frame"></div>
   <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Hoogte van het videovenster" tabindex="0" title="Sleep om het venster kleiner of groter te maken"></div>
   <div id="wgrip" role="separator" aria-orientation="vertical" aria-label="Breedte van het videovenster" tabindex="0" title="Sleep om het venster smaller of breder te maken"></div>
@@ -248,12 +248,22 @@ function run(){
 function stop(){$("frame").replaceChildren();$("player").hidden=true;split();placeEmbed();pad();playing=null;document.querySelectorAll("article.on").forEach(x=>x.classList.remove("on"))}
 function play(a){
   const art=a.closest("article");keep(art,()=>{stop();playing=+art.dataset.i;art.classList.add("on");
-  const e=D[playing];$("ptitle").textContent=e.t+(e.c?" — "+e.c:"");$("pout").href=a.href;
+  const e=D[playing];$("ptitle").textContent=e.t+(e.c?" — "+e.c:"");$("pout").href=a.href;copyIdle();
   const f=el("iframe",{src:"https://www.youtube.com/embed/"+a.dataset.yt+"?autoplay=1&rel=0",allow:"autoplay; encrypted-media; picture-in-picture; fullscreen",allowFullscreen:true,title:"YouTube: "+e.t});
   f.referrerPolicy="strict-origin-when-cross-origin";
   $("player").hidden=false;split();placeEmbed();if(flo)place();else if(!side)setH(curH(),false);$("frame").append(f)});art.scrollIntoView({block:"nearest"})}
 $("items").addEventListener("click",ev=>{const a=ev.target.closest("a[data-yt]");
   if(a&&canEmbed&&$("embed").checked&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey){ev.preventDefault();play(a)}});
+// Copy the YouTube link; the button shows for a moment whether it worked
+let copied;
+function copyBtn(t,path){$("pcopy").title=t;$("pcopy").setAttribute("aria-label",t);$("pcopy").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+path+"</svg>"}
+function copyIdle(){clearTimeout(copied);copyBtn("Kopieer de YouTube-link",'<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>')}
+$("pcopy").onclick=async()=>{
+  let ok=true;try{await navigator.clipboard.writeText($("pout").href)}catch{ok=false}
+  clearTimeout(copied);
+  if(ok)copyBtn("Link gekopieerd",'<path d="M4.5 12.5l5 5 10-11"/>');else copyBtn("Kopiëren is niet gelukt",'<path d="M12 4.5v9M12 19v.5"/>');
+  copied=setTimeout(copyIdle,1800)};
+copyIdle();
 const close=()=>keep(inView(),stop);
 $("pclose").onclick=close;$("pout").addEventListener("click",()=>setTimeout(close));
 let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,150)});
@@ -381,8 +391,8 @@ function setH(h,save=true){
   if(save)try{localStorage.setItem("hoogte",h)}catch{}}
 const curH=()=>$("player").getBoundingClientRect().height;
 // Dragging: start() returns a function that gets the distance moved, and true when released
-function drag(h,start){h.addEventListener("pointerdown",ev=>{
-  if(ev.button||ev.target.closest("a,button,label"))return;
+function drag(h,start,when=()=>true){h.addEventListener("pointerdown",ev=>{
+  if(ev.button||!when()||ev.target.closest("a,button,label"))return;
   ev.preventDefault();const x=ev.clientX,y=ev.clientY,go=start();let dx=0,dy=0;
   h.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
   const mv=e=>{dx=e.clientX-x;dy=e.clientY-y;go(dx,dy,false)};
@@ -452,7 +462,11 @@ drag($("wgrip"),()=>{const go=sideW();return(dx,dy,end)=>go(dx,end)});
 $("wgrip").addEventListener("keydown",ev=>{const d={ArrowLeft:-30,ArrowRight:30}[ev.key];if(d){ev.preventDefault();sideW()(d,true)}});
 try{const p=+localStorage.getItem("breedte");if(p)setSW(p)}catch{}
 wide.addEventListener("change",()=>keep(inView(),layout));
-drag($("pbar"),()=>{if(!flo)return()=>{};const b=box();return(dx,dy,end)=>moved(b,dx,dy,end)});
+drag($("pbar"),()=>{const b=box();return(dx,dy,end)=>moved(b,dx,dy,end)},()=>flo);
+// While floating, dragging the title moves the window, so a double click selects the whole title
+$("pbar").addEventListener("dblclick",ev=>{
+  const r=$("ptitle").getBoundingClientRect();
+  if(flo&&ev.clientX>=r.left&&ev.clientX<=r.right)getSelection().selectAllChildren($("ptitle"))});
 [["rl",true],["rr",false]].forEach(([i,left])=>drag($(i),()=>{const b=box();return(dx,dy,end)=>sized(b,dx,dy,left,end)}));
 const ARROW={ArrowLeft:[-30,0],ArrowRight:[30,0],ArrowUp:[0,-30],ArrowDown:[0,30]};
 $("pbar").addEventListener("keydown",ev=>{const a=ARROW[ev.key];if(a&&flo&&ev.target===$("pbar")){ev.preventDefault();moved(box(),...a,true)}});
