@@ -83,6 +83,20 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--acc)}
 details p{margin:5px 0;white-space:pre-line}
 mark{background:var(--hit);color:inherit;border-radius:2px}
 #more{height:1px}
+/* Scrollbar for the whole result, also the pieces that are not loaded yet; replaces the browser's own */
+.rail{scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
+.rail #list{padding-right:52px}
+#rail{position:fixed;right:0;bottom:0;z-index:1;width:46px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.split #rail{right:var(--side)}
+#rail::before{content:"";position:absolute;right:5px;top:4px;bottom:4px;width:8px;border-radius:4px;background:var(--line)}
+#rail i{position:absolute;right:18px;transform:translateY(-50%);font:600 11px/1 "Segoe UI",Arial,sans-serif;color:var(--mut)}
+#rail i:hover,#rail i.now{color:var(--link)}
+#thumb{position:absolute;right:3px;top:0;width:12px;border-radius:6px;background:var(--mut)}
+#rail:hover #thumb,.drag #thumb{background:var(--link)}
+#tip{position:absolute;right:50px;transform:translateY(-50%);width:max-content;max-width:min(320px,60vw);padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--bg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+#tip b{margin-right:8px}
+#up{position:fixed;bottom:14px;z-index:1;margin-right:56px;background:var(--card);box-shadow:0 2px 8px #0004}
+#up{right:0}.split #up{right:var(--side)}
 </style>
 </head>
 <body>
@@ -134,6 +148,8 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
   <div id="rr" class="corner" aria-hidden="true" title="Sleep om het venster kleiner of groter te maken"></div>
 </section>
 <main id="list" tabindex="-1"><div id="items"></div><div id="more"></div></main>
+<button id="up" type="button" hidden>↑ Naar boven</button>
+<div id="rail" aria-hidden="true" hidden><div id="marks"></div><div id="thumb"></div><div id="tip" hidden></div></div>
 <script type="module">
 const $=id=>document.getElementById(id);
 // The pieces live in stukken.json, one per line
@@ -222,7 +238,7 @@ function run(){
     &&(a==null||(e.d!=null&&e.d>=a*60))&&(b==null||(e.d!=null&&e.d<=b*60))
     &&(y==null||(e.y!=null&&e.y>=y))&&(z==null||(e.y!=null&&e.y<=z))
     &&(!st||e.info)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
-  $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();
+  $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();marks();drawRail();
   const nf=active();
   $("filters").textContent=nf?"Filters ("+nf+" aan)":"Filters";$("filters").classList.toggle("act",nf>0);
   $("nofilter").hidden=!nf;
@@ -275,6 +291,75 @@ $("fold").onclick=()=>{fold(!shut);try{localStorage.setItem("dicht",shut?"1":"0"
 try{fold(localStorage.getItem("dicht")==="1")}catch{fold(false)}
 head.addEventListener("focusin",()=>{if(scrollY>head.offsetHeight)showBar(true)});
 new ResizeObserver(()=>{root.style.setProperty("--hh",head.offsetHeight+"px");pad()}).observe(head);
+// Scrollbar over the whole result. Positions count in pieces, not pixels, as most pieces are not loaded yet
+const rail=$("rail"),thumb=$("thumb"),tip=$("tip");
+let grab=null,vis=1,railJob=0;
+const viewTop=()=>Math.max(0,($("player").hidden||flo||side?head:$("player")).getBoundingClientRect().bottom);
+// The piece at height y on the screen, with a fraction for how far into it
+function pieceAt(y){
+  const c=$("items").children;let a=0,b=c.length-1;if(b<0)return 0;
+  while(a<b){const m=(a+b+1)>>1;if(c[m].getBoundingClientRect().top<=y)a=m;else b=m-1}
+  const r=c[a].getBoundingClientRect();return a+Math.max(0,Math.min(1,(y-r.top)/r.height))}
+function setThumb(p){thumb.style.top=p*(rail.clientHeight-thumb.offsetHeight)+"px"}
+function drawRail(){
+  const on=root.scrollHeight>innerHeight+1&&res.length>1,top=viewTop();
+  rail.hidden=!on;root.classList.toggle("rail",on);$("up").hidden=!on||scrollY<innerHeight;
+  if(!on)return;
+  rail.style.top=top+"px";
+  const a=pieceAt(top);
+  if(!grab){
+    vis=Math.max(.5,pieceAt(innerHeight)-a);
+    thumb.style.height=Math.max(40,Math.min(1,vis/res.length)*rail.clientHeight)+"px";
+    setThumb(Math.min(1,a/Math.max(.01,res.length-vis)))}
+  let now=null;for(const m of $("marks").children){m.classList.remove("now");if(+m.dataset.i<=a+.5)now=m}
+  now?.classList.add("now")}
+function railSoon(){railJob||=requestAnimationFrame(()=>{railJob=0;drawRail()})}
+// Letters, minutes or decades along the bar, following the sorting; where they would overlap, the largest group stays
+function marks(){
+  const of=GROUP[$("sort").value][1],h=rail.clientHeight-40,all=new Map(),out=[];
+  res.forEach((e,i)=>{const g=of(e),m=all.get(g);if(m)m.n++;else all.set(g,{g,i,n:1,y:20+i/Math.max(1,res.length-1)*h})});
+  if(h>0&&all.size>1)for(const m of [...all.values()].sort((a,b)=>b.n-a.n))if(out.every(o=>Math.abs(o.y-m.y)>=13))out.push(m);
+  $("marks").replaceChildren(...out.sort((a,b)=>a.i-b.i).map(m=>{
+    const n=el("i",{textContent:m.g.replace(" min","′").replace("voor ","<").replace(/^(\d{4})-.*/,"$1").replace("(overig)","…")});
+    n.dataset.i=m.i;n.style.top=m.y+"px";return n}))}
+function railTo(p){
+  quiet=performance.now()+300;$("jump").value="";
+  if(p<=0){showBar(true);scrollTo(0,0)}
+  else{
+    const x=p*Math.max(0,res.length-vis),i=Math.floor(x);
+    while(shown<Math.min(i+30,res.length))more();
+    if(p>=1)scrollTo(0,root.scrollHeight);
+    else{const r=$("items").children[i].getBoundingClientRect();scrollBy(0,r.top+(x-i)*r.height-viewTop())}}
+  lastY=scrollY}
+function railP(y){const r=rail.getBoundingClientRect(),t=thumb.offsetHeight;return Math.max(0,Math.min(1,(y-r.top-(grab?grab.off:t/2))/Math.max(1,r.height-t)))}
+function showTip(y,i){
+  const e=res[i??Math.min(res.length-1,Math.floor(railP(y)*Math.max(0,res.length-vis)))],r=rail.getBoundingClientRect();if(!e)return;
+  tip.replaceChildren(el("b",{textContent:GROUP[$("sort").value][1](e)}),e.t);tip.hidden=false;
+  tip.style.top=Math.max(18,Math.min(r.height-18,y-r.top))+"px"}
+rail.addEventListener("pointerdown",ev=>{
+  if(ev.button)return;ev.preventDefault();
+  if(head.getBoundingClientRect().bottom>0)showBar(true); // else the header scrolls away under the pointer
+  const m=ev.target.closest("i"),t=thumb.getBoundingClientRect(),on=ev.target===thumb;
+  if(m){showTip(ev.clientY,+m.dataset.i);jump(+m.dataset.i);return}
+  grab={off:on?ev.clientY-t.top:t.height/2,y:ev.clientY,job:0};
+  rail.setPointerCapture(ev.pointerId);document.body.classList.add("drag");
+  if(!on){const p=railP(ev.clientY);setThumb(p);railTo(p)}
+  showTip(ev.clientY)});
+rail.addEventListener("pointermove",ev=>{
+  if(!grab){if(ev.pointerType==="mouse"){const m=ev.target.closest("i");showTip(ev.clientY,m?+m.dataset.i:undefined)}return}
+  grab.y=ev.clientY;grab.moved=true;
+  grab.job||=requestAnimationFrame(()=>{if(!grab)return;grab.job=0;const p=railP(grab.y);setThumb(p);showTip(grab.y);
+    // Far below what is loaded: wait until the pointer rests, so dragging stays smooth
+    clearTimeout(grab.wait);if(p*res.length-shown>300)grab.wait=setTimeout(()=>railTo(p),120);else railTo(p)})});
+rail.addEventListener("lostpointercapture",()=>{
+  if(!grab)return;const g=grab;cancelAnimationFrame(g.job);clearTimeout(g.wait);if(g.moved)railTo(railP(g.y));
+  grab=null;tip.hidden=true;document.body.classList.remove("drag");railSoon()});
+rail.addEventListener("pointerleave",()=>{if(!grab)tip.hidden=true});
+$("up").onclick=()=>{scrollTo(0,0);showBar(true)};
+addEventListener("scroll",railSoon,{passive:true});addEventListener("resize",railSoon);
+head.addEventListener("transitionend",railSoon);$("player").addEventListener("transitionend",railSoon);
+new ResizeObserver(()=>{marks();railSoon()}).observe(rail);
+{const o=new ResizeObserver(railSoon);[head,$("player"),$("items")].forEach(x=>o.observe(x))}
 function setH(h,save=true){
   h=dockH=Math.round(Math.max(MIN,Math.min(maxH(),h)));$("player").style.height=h+"px";pad();
   if(save)try{localStorage.setItem("hoogte",h)}catch{}}
