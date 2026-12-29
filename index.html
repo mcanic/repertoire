@@ -70,6 +70,15 @@ header,#player{transition:top .2s}
 #list{padding:10px 8px 40px}
 #filters.act{border-color:#d97706;font-weight:600}
 #nofilter{margin-left:8px}
+details.dd{position:relative;display:inline-block;margin:0}
+details.dd summary{list-style:none;cursor:pointer;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 26px 5px 9px;white-space:nowrap;user-select:none;position:relative}
+details.dd summary::-webkit-details-marker{display:none}
+details.dd summary::after{content:"";position:absolute;right:9px;top:50%;width:6px;height:6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:translateY(-65%) rotate(45deg);pointer-events:none}
+details.dd[open] summary::after{transform:translateY(-35%) rotate(-135deg)}
+details.dd .dd-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:170px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+details.dd .dd-menu label{display:flex;align-items:center;padding:3px 4px;border-radius:4px;cursor:pointer}
+details.dd .dd-menu label:hover{background:var(--bg)}
+details.dd .dd-menu input[type=checkbox]{margin:0 8px 0 0}
 article{background:var(--card);border-radius:8px;padding:10px 14px;margin:0 auto 8px;max-width:1400px}
 article.on{box-shadow:inset 4px 0 0 #dc2626}
 h2{font-size:16px;margin:0 0 2px}
@@ -132,6 +141,16 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
     <label>Jaar <input id="ymin" type="number" placeholder="van" aria-label="Jaar vanaf"> – <input id="ymax" type="number" placeholder="tot" aria-label="Jaar tot"></label>
     <label><input id="info" type="checkbox">Met info</label>
     <label><input id="score" type="checkbox">Met inkijkpartituur</label>
+    <details class="dd" id="src-dd">
+      <summary id="src-dd-sum" aria-label="Luisterbronnen">Bronnen: alle (5)</summary>
+      <div class="dd-menu" role="group" aria-label="Luisterbronnen">
+        <label><input id="src-yt" type="checkbox" checked>YouTube</label>
+        <label><input id="src-apple" type="checkbox" checked>Apple Music</label>
+        <label><input id="src-spotify" type="checkbox" checked>Spotify</label>
+        <label><input id="src-soundcloud" type="checkbox" checked>SoundCloud</label>
+        <label><input id="src-mp3" type="checkbox" checked>MP3</label>
+      </div>
+    </details>
   </div>
   <div class="row" id="crow" style="margin:0">
     <label id="elabel"><input id="embed" type="checkbox" checked>YouTube hier afspelen</label>
@@ -152,14 +171,31 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
 <div id="rail" aria-hidden="true" hidden><div id="marks"></div><div id="thumb"></div><div id="tip" hidden></div></div>
 <script type="module">
 const $=id=>document.getElementById(id);
-// The pieces live in stukken.json, one per line
-const D=await fetch("stukken.json").then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
+const LINK_SOURCES=[
+  ["yt","youtube.json","src-yt"],
+  ["apple","apple_music.json","src-apple"],
+  ["spotify","spotify.json","src-spotify"],
+  ["soundcloud","soundcloud.json","src-soundcloud"],
+  ["mp3","mp3.json","src-mp3"]
+];
+const fetchJson=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+": HTTP "+r.status);return r.json()});
+// The pieces live in stukken.json; listen links live in separate files keyed by the first source URL
+const [D,...srcData]=await Promise.all([fetchJson("stukken.json"),...LINK_SOURCES.map(([,file])=>fetchJson(file))])
   .catch(e=>{$("count").textContent="De stukken konden niet worden geladen. Ververs de pagina.";throw e});
+let onSrc=new Set(LINK_SOURCES.map(([k])=>k));
+const activeSrc=()=>new Set(LINK_SOURCES.filter(([,,id])=>$(id).checked).map(([k])=>k));
+const visLinks=e=>e.l.filter(l=>onSrc.has(l.src));
 const norm=s=>(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const canEmbed=location.protocol.startsWith("http");
 const ICON={"yt": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxyZWN0IHg9IjEiIHk9IjQiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxNiIgcng9IjQuMiIgZmlsbD0iI0ZGMDAwMCIvPg0KPHBvbHlnb24gcG9pbnRzPSIxMCw4LjUgMTYuNSwxMiAxMCwxNS41IiBmaWxsPSIjRkZGRkZGIi8+DQo8L3N2Zz4=", "ytm": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjExIiBmaWxsPSIjRkYwMDAwIi8+DQo8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI2LjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4NCjxwb2x5Z29uIHBvaW50cz0iMTAuMiw5IDE1LjYsMTIgMTAuMiwxNSIgZmlsbD0iI0ZGRkZGRiIvPg0KPC9zdmc+", "spotify": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjExIiBmaWxsPSIjMURCOTU0Ii8+DQo8cGF0aCBkPSJNNi44IDkuMmMzLjgtMSA3LjYtLjcgMTAuOCAxIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik03LjYgMTIuNmMzLS44IDYuMS0uNSA4LjcuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNOC41IDE1LjdjMi4zLS41IDQuNy0uMyA2LjcuNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8L3N2Zz4=", "apple": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4NCjxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMiIgcng9IjUiIGZpbGw9IiNGQTI0M0MiLz4NCjxwYXRoIGQ9Ik0xNiA2LjV2OC4yYTIuNCAyLjQgMCAxIDEtMS42LTIuMlY5LjJsLTUgMS4xdjUuOGEyLjQgMi40IDAgMSAxLTEuNi0yLjJWOC44YzAtLjUuMy0uOS44LTFsNi40LTEuNGMuNS0uMSAxIC4yIDEgLjh6IiBmaWxsPSIjRkZGRkZGIi8+DQo8L3N2Zz4=", "audio": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTEiIGZpbGw9IiM0NzU1NjkiLz48cGF0aCBkPSJNNiAxMGgzbDQtMy41djExTDkgMTRINnoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTUuNSA5YTQuMiA0LjIgMCAwIDEgMCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="};
 D.forEach((e,i)=>{
   e.i=i;
+  const key=e.s?.[0]?.[1];
+  e.l=[];
+  if(key)LINK_SOURCES.forEach(([k],idx)=>{
+    const arr=srcData[idx][key];
+    if(arr)arr.forEach(l=>e.l.push({...l,src:k}));
+  });
   const f={t:e.t,c:e.c,a:e.a,g:[e.genre,e.theme].join(" "),u:e.publisher,b:e.instrumentation,v:e.info};
   e.f={};for(const k in f)e.f[k]=norm(f[k]);
   e.f.all=Object.values(e.f).join(" ")+" "+norm(e.year)+" "+norm(e.l.map(l=>l.x).join(" "));
@@ -196,9 +232,10 @@ function card(e){
   if(fact)a.append(el("div",{className:"meta"},fact));
   a.append(...meta("Genre",e.genre),...meta("Thema",e.theme),...meta("Bezetting / solisten",e.instrumentation),...meta("Uitgever",e.publisher));
   if(e.score_preview)a.append(el("div",{className:"meta"},link(e.score_preview,"Inkijkpartituur")));
-  if(e.l.length){
+  const vl=visLinks(e);
+  if(vl.length){
     const ul=el("ul");
-    e.l.forEach(l=>{
+    vl.forEach(l=>{
       const li=el("li",null,el("img",{src:ICON[l.p],alt:""}));
       if(l.u){const x=link(l.u,l.x||l.u);if(l.id){x.dataset.yt=l.id}li.append(x)}else li.append(l.x);
       ul.append(li)});
@@ -226,18 +263,23 @@ function jump(i){
   lastY=scrollY} // not a scroll by the user, so the header stays
 function num(id){const v=$(id).value;return v===""?null:+v}
 const FILTERS=["media","src","grade","dmin","dmax","ymin","ymax"];
-const active=()=>FILTERS.filter(i=>$(i).value!=="").length+$("info").checked+$("score").checked+($("field").value!=="all");
-function clearFilters(){FILTERS.forEach(i=>$(i).value="");$("info").checked=$("score").checked=false;$("field").value="all"}
+const active=()=>FILTERS.filter(i=>$(i).value!=="").length+$("info").checked+$("score").checked+($("field").value!=="all")+(LINK_SOURCES.some(([,,id])=>!$(id).checked)?1:0);
+function clearFilters(){FILTERS.forEach(i=>$(i).value="");$("info").checked=$("score").checked=false;$("field").value="all";LINK_SOURCES.forEach(([,,id])=>$(id).checked=true)}
 function run(){
   words=norm($("q").value).split(/\s+/).filter(Boolean);
+  onSrc=activeSrc();
+  const nOn=onSrc.size,nAll=LINK_SOURCES.length;
+  $("src-dd-sum").textContent=nOn===nAll?`Bronnen: alle (${nAll})`:nOn===0?"Bronnen: geen":`Bronnen (${nOn}/${nAll})`;
   const fl=$("field").value,md=$("media").value,sr=$("src").value,gr=$("grade").value;
   const a=num("dmin"),b=num("dmax"),y=num("ymin"),z=num("ymax"),st=$("info").checked,sc=$("score").checked;
-  res=D.filter(e=>words.every(w=>e.f[fl].includes(w))
-    &&(!md||(md==="yt"?e.l.some(l=>l.p==="yt"):md==="any"?e.l.length>0:!e.l.length))
+  res=D.filter(e=>{
+    const vl=visLinks(e);
+    return words.every(w=>e.f[fl].includes(w))
+    &&(!md||(md==="yt"?vl.some(l=>l.src==="yt"):md==="any"?vl.length>0:!vl.length))
     &&(!sr||e.s.some(s=>s[0].startsWith(sr)))&&(!gr||e.gr.includes(+gr))
     &&(a==null||(e.d!=null&&e.d>=a*60))&&(b==null||(e.d!=null&&e.d<=b*60))
     &&(y==null||(e.y!=null&&e.y>=y))&&(z==null||(e.y!=null&&e.y<=z))
-    &&(!st||e.info)&&(!sc||e.score_preview)).sort(SORT[$("sort").value]);
+    &&(!st||e.info)&&(!sc||e.score_preview)}).sort(SORT[$("sort").value]);
   $("items").replaceChildren();shown=0;scrollTo(0,0);more();jumpList();marks(true);drawRail();
   const nf=active();
   $("filters").textContent=nf?"Filters ("+nf+" aan)":"Filters";$("filters").classList.toggle("act",nf>0);
@@ -268,7 +310,9 @@ const close=()=>keep(inView(),stop);
 $("pclose").onclick=close;$("pout").addEventListener("click",()=>setTimeout(close));
 let tm;$("q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(run,150)});
 ["dmin","dmax","ymin","ymax"].forEach(i=>$(i).addEventListener("input",run));
-["field","sort","media","src","grade","info","score"].forEach(i=>$(i).addEventListener("change",run));
+["field","sort","media","src","grade","info","score",...LINK_SOURCES.map(([,,id])=>id)].forEach(i=>$(i).addEventListener("change",run));
+document.addEventListener("click",ev=>{if($("src-dd").open&&!ev.target.closest("#src-dd"))$("src-dd").open=false});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&$("src-dd").open){$("src-dd").open=false;$("src-dd-sum").focus()}});
 $("jump").addEventListener("change",()=>{const v=$("jump").value;if(v!=="")jump(+v)});
 $("reset").onclick=()=>{clearFilters();$("q").value="";$("sort").value="t";run();$("q").focus()};
 $("nofilter").onclick=()=>{clearFilters();run()};
